@@ -21,6 +21,7 @@ const item = z.object({
   id: z.string().min(1),
   kind: z.enum([
     "lapse",
+    "checkin",
     "urge",
     "habit",
     "log",
@@ -70,6 +71,8 @@ export const schema = z.object({
       .regex(/^[A-Z]{3}$/)
       .default("INR"),
     reason: str,
+    reasonTitle: str,
+    messageTitle: str,
     message: str,
     phone: z
       .string()
@@ -91,6 +94,14 @@ export const schema = z.object({
     reminder: str,
   }),
   items: z.array(item),
+  chat: z
+    .array(
+      z.object({
+        role: z.enum(["user", "assistant"]),
+        content: z.string().max(6000),
+      }),
+    )
+    .default([]),
   legacy: z.record(z.unknown()).default({}),
 });
 export type Data = z.infer<typeof schema>;

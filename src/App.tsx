@@ -1,52 +1,37 @@
 import { useState, useEffect, useRef } from "react";
 import {
   House,
+  Award,
+  MessagesSquare,
+  UserRound,
+  Sunrise,
   Wind,
-  Dumbbell,
-  Wallet,
-  Ellipsis,
-  Plus,
-  Feather,
-  ChevronRight,
-  Settings,
-  Activity,
-  BookOpen,
-  CalendarCheck,
-  History,
-  LifeBuoy,
 } from "lucide-react";
+import { Home, Achievements, Profile, Action } from "./Journey";
+import Coach from "./Coach";
 import { blank, day, entry, schema, Data, Entry } from "./model";
 import { openStore, save, legacyRecords, migrate } from "./storage";
-import { UI, Sheet, HabitList } from "./shared";
-import { Editor } from "./Editor";
-import { Journey, Support, triggers } from "./Recovery";
-import { Fitness, Finance, Journal, Timeline, Insights } from "./Trackers";
+import { UI, Sheet } from "./shared";
+
+import { Support, triggers } from "./Recovery";
+
 import { flushUpload, pendingUpload } from "./cloud";
 import Backup from "./Backup";
+
 const nav = {
-  Today: House,
-  Recovery: Wind,
-  Fitness: Dumbbell,
-  Finance: Wallet,
-  More: Ellipsis,
+  Home: House,
+  Achievements: Award,
+  Coach: MessagesSquare,
+  Profile: UserRound,
 };
-const more = {
-  Habits: CalendarCheck,
-  Journal: BookOpen,
-  Insights: Activity,
-  Timeline: History,
-  Settings,
-};
-const paths: Record<string, string> = {
-  gym: "Fitness",
-  expenses: "Finance",
-  profile: "Settings",
-  score: "Habits",
-  goals: "Habits",
-  achievements: "Timeline",
-};
-const initial = () =>
-  location.hash.slice(1) || paths[location.pathname.slice(1)] || "Today";
+function initial() {
+  const page = location.hash.slice(1) || location.pathname.slice(1);
+  if (page === "Settings") return "Profile";
+  return (
+    Object.keys(nav).find((n) => n.toLowerCase() === page.toLowerCase()) ||
+    "Home"
+  );
+}
 export default function App() {
   const [data, setData] = useState<Data>(),
     [page, setPage] = useState(initial),
@@ -55,8 +40,7 @@ export default function App() {
     [selected, select] = useState<Entry>(),
     [warning, warn] = useState("");
   const [undo, previous] = useState<Data>(),
-    [online, connect] = useState(navigator.onLine),
-    [filter, setFilter] = useState("");
+    [online, connect] = useState(navigator.onLine);
   const queue = useRef(Promise.resolve());
   const date = day(now);
   const open = (title: string, e?: Entry) => {
@@ -133,7 +117,7 @@ export default function App() {
         () =>
           flushUpload(data).catch(() =>
             warn(
-              "Backup pending. Check sign-in and cloud revision in Settings.",
+              "Backup pending. Check sign-in and cloud revision in Profile.",
             ),
           ),
         1500,
@@ -150,7 +134,7 @@ export default function App() {
       lastReminder.current === date ||
       typeof Notification === "undefined" ||
       Notification.permission !== "granted" ||
-      data.items.some((e) => e.kind === "journal" && e.date === date)
+      data.items.some((e) => e.kind === "checkin" && e.date === date)
     )
       return;
     lastReminder.current = date;
@@ -168,8 +152,8 @@ export default function App() {
   const update = (next: Data, restore = false) => {
     const valid = schema.parse(next);
     setData(valid);
-    previous(data);
-    modal("");
+    const chatChanged = !restore && next.chat !== data.chat;
+    previous(chatChanged ? undefined : data);
     if (p.haptic) navigator.vibrate?.(12);
     queue.current = queue.current
       .then(() => save(valid, restore))
@@ -177,7 +161,11 @@ export default function App() {
         warn(
           "Changes are in memory only. Export your data before reloading. Check storage or other open tabs.",
         ),
-      );
+      )
+      .then(() => {
+        if (!chatChanged && sheet)
+          modal((current) => (current === sheet ? "" : current));
+      });
   };
   const ui: UI = {
     data,
@@ -203,148 +191,56 @@ export default function App() {
             (e) =>
               e.id !== item.id &&
               !(
-                e.kind === item.kind &&
-                e.date === item.date &&
-                ((item.kind === "log" && e.tag === item.tag) ||
-                  ["journal", "weight"].includes(item.kind))
+                item.kind === "checkin" &&
+                e.kind === "checkin" &&
+                item.date === e.date
               ),
           ),
         ],
       });
     },
   };
-  const visible = (key: string) => !p.hidden.includes(key);
-  const view =
-    visible(page) && Object.keys({ ...nav, ...more }).includes(page)
-      ? page
-      : "Today";
-  const quick = [
-    "Craving support",
-    ...(visible("Finance") ? ["Transaction"] : []),
-    ...(visible("Fitness") ? ["Weigh in", "Log set", "Meal"] : []),
-    ...(visible("Habits") ? ["Habits"] : []),
-    ...(visible("Journal") ? ["Daily check-in"] : []),
-  ];
   return (
     <>
       <main>
         <header className="mast">
-          <button className="brand" onClick={() => go("Today")}>
-            <Feather /> REBIRTH
+          <strong>
+            <Sunrise /> REBIRTH
+          </strong>
+          <button className="sos" onClick={() => open("Craving support")}>
+            <Wind size={18} /> Craving help
           </button>
-          <div>
-            <button className="sos" onClick={() => open("Craving support")}>
-              <LifeBuoy size={18} /> SOS
-            </button>
-            <button
-              aria-label="Quick add"
-              className="plus"
-              onClick={() => open("Quick add")}
-            >
-              <Plus />
-            </button>
-          </div>
         </header>
-        {!online && <small>Offline · working on device</small>}
+        {!online && <small>Offline · saved on this device</small>}
         {warning && <p role="alert">{warning}</p>}
-        {view !== "Today" && <h1>{view}</h1>}
-        {view === "Today" && <Journey ui={ui} />}
-        {view === "Recovery" && <Journey ui={ui} full />}
-        {view === "Fitness" && <Fitness ui={ui} />}
-        {view === "Finance" && <Finance ui={ui} />}
-        {view === "More" && (
-          <section>
-            {Object.entries(more)
-              .filter(([name]) => visible(name))
-              .map(([name, Icon]) => (
-                <button className="row" key={name} onClick={() => go(name)}>
-                  <Icon />
-                  <span className="grow">{name}</span>
-                  <ChevronRight />
-                </button>
-              ))}
-          </section>
-        )}
-        {view === "Journal" && <Journal ui={ui} />}
-        {view === "Habits" && (
-          <section>
-            <input
-              type="date"
-              aria-label="Habit date"
-              value={filter || date}
-              max={date}
-              onChange={(e) => setFilter(e.target.value)}
-            />
-            <HabitList ui={{ ...ui, date: filter || date }} full />
-          </section>
-        )}
-        {view === "Insights" && <Insights ui={ui} />}
-        {view === "Timeline" && <Timeline ui={ui} />}
-        {view === "Settings" && (
-          <>
-            <section>
-              <button className="row" onClick={() => open("Your plan")}>
-                Your plan and preferences
-                <ChevronRight />
-              </button>
-              <p>{p.focus}</p>
-              <p>
-                On iPhone, open Share → Add to Home Screen for quick access.
-              </p>
-              <button
-                onClick={async () => {
-                  try {
-                    await navigator.storage.persist();
-                    warn(
-                      (await navigator.storage.persisted())
-                        ? "Persistent storage enabled."
-                        : "Browser manages storage.",
-                    );
-                  } catch {
-                    warn("Browser manages storage.");
-                  }
-                }}
-              >
-                Request persistent storage
-              </button>
-              <button
-                onClick={async () => {
-                  try {
-                    if (typeof Notification === "undefined") throw Error();
-                    warn(
-                      "Reminders · " + (await Notification.requestPermission()),
-                    );
-                  } catch {
-                    warn("Reminders unavailable. Try the Home Screen app.");
-                  }
-                }}
-              >
-                Enable reminders
-              </button>
-            </section>
-            <Backup data={data} restore={(next) => update(next, true)} />
-          </>
-        )}
+        <div key={page} className="page">
+          {page === "Home" && <Home ui={ui} />}
+          {page === "Achievements" && <Achievements ui={ui} />}
+          {page === "Coach" && <Coach ui={ui} />}
+          {page === "Profile" && (
+            <>
+              <Profile key={JSON.stringify(p)} ui={ui} />
+              <details>
+                <summary>Backup and restore</summary>
+                <Backup data={data} restore={(d) => update(d, true)} />
+              </details>
+            </>
+          )}
+        </div>
       </main>
       <nav>
-        {Object.entries(nav)
-          .filter(([key]) => visible(key))
-          .map(([key, Icon]) => (
-            <button
-              key={key}
-              aria-current={
-                key === view || (key === "More" && view in more)
-                  ? "page"
-                  : undefined
-              }
-              onClick={() => go(key)}
-            >
-              <Icon />
-              {key}
-            </button>
-          ))}
+        {Object.entries(nav).map(([name, Icon]) => (
+          <button
+            key={name}
+            aria-current={page === name ? "page" : undefined}
+            onClick={() => go(name)}
+          >
+            <Icon />
+            {name}
+          </button>
+        ))}
       </nav>
-      {undo && !sheet && (
+      {undo && !sheet && page !== "Coach" && (
         <aside role="status">
           Updated
           <button
@@ -358,39 +254,16 @@ export default function App() {
         </aside>
       )}
       {sheet && (
-        <Sheet title={sheet} key={sheet} close={() => modal("")}>
+        <Sheet key={sheet} title={sheet} close={() => modal("")}>
           <datalist id="triggers">
             {triggers.map((t) => (
               <option key={t}>{t}</option>
             ))}
           </datalist>
-          {sheet === "Quick add" ? (
-            quick.map((name) => (
-              <button
-                className="row"
-                key={name}
-                onClick={() =>
-                  name === "Habits" ? open("Complete habit") : open(name)
-                }
-              >
-                {name}
-                <ChevronRight />
-              </button>
-            ))
-          ) : sheet === "Complete habit" ? (
-            <HabitList ui={ui} />
-          ) : sheet === "Craving support" ? (
+          {sheet === "Craving support" ? (
             <Support ui={ui} />
           ) : (
-            <Editor
-              ui={
-                sheet === "Log habit" && view === "Habits" && filter
-                  ? { ...ui, date: filter }
-                  : ui
-              }
-              title={sheet}
-              selected={selected}
-            />
+            <Action key={date} title={sheet} ui={ui} selected={selected} />
           )}
         </Sheet>
       )}

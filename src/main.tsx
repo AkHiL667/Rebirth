@@ -11,7 +11,7 @@ class Boundary extends Component<{ children: ReactNode }> {
     return this.state.failed ? (
       <main>
         <h1>Rebirth couldn’t open this view.</h1>
-        <button onClick={() => location.replace("/")}>Return to Today</button>
+          <button onClick={() => location.replace("/")}>Return home</button>
       </main>
     ) : (
       this.props.children

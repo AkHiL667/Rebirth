@@ -1,5 +1,11 @@
 # Rebirth rebuild
 
+## Current release · smoking recovery
+
+Home, Achievements, Coach and Profile replace the original multi-tracker interface. Older fitness, finance, habit and journal entries remain in storage and backups. Daily check-ins use a separate record per local day. Restart records a lapse and keeps the earlier streaks. Milestones extend to 730 days with no timer cutoff.
+
+Coach uses the existing /api/review endpoint. Sending a message shares the user's name, smoking baseline, personal reminders, recovery totals, up to 20 recent recovery records including notes and the last 10 messages with Groq. The app retains up to 100 messages locally and includes them in user-requested backups. Configure GROQ_API_KEY and GROQ_MODEL server-side. Earlier multi-tracker notes below describe the previous release.
+
 ## Audit and plan
 
 React 18, TypeScript and Vite. The previous screens each read localStorage, used UTC day keys and had independent timers. A notification effect could throw on launch, the sync hook patched Storage at module load, and the offline cache omitted hashed bundles. Supabase used one anonymous shared row. Reset removed history. No test script existed.

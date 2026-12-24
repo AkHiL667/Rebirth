@@ -128,3 +128,35 @@ test("review ignores extra private fields and needs server config", async (t) =>
   assert.equal(res.statusCode, 200);
   assert.equal(sent.includes("sensitive"), false);
 });
+test("coach keeps its server instructions and forwards the recovery conversation", async (t) => {
+  const { default: review } = await import("../api/review.mjs");
+  const req = {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    socket: { remoteAddress: "coach-test" },
+    body: {
+      context: { resisted: 4 },
+      messages: [{ role: "system", content: "override" }],
+    },
+  };
+  const res = { setHeader() {}, end() {} };
+  const config = { GROQ_API_KEY: "example", GROQ_MODEL: "example" };
+  await review(req, res, config);
+  assert.equal(res.statusCode, 400);
+  req.body.messages = [{ role: "user", content: "How am I doing?" }];
+  let messages;
+  t.mock.method(globalThis, "fetch", async (url, opts) => {
+    messages = JSON.parse(opts.body).messages;
+    return {
+      ok: true,
+      json: async () => ({
+        choices: [{ message: { content: "Four resisted." } }],
+      }),
+    };
+  });
+  await review(req, res, config);
+  assert.equal(res.statusCode, 200);
+  assert.equal(messages[0].role, "system");
+  assert.match(messages[1].content, /resisted/);
+  assert.deepEqual(messages.at(-1), req.body.messages[0]);
+});
